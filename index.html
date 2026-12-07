@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Рыбные места — карта</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#07192b;--panel:rgba(12,35,57,.92);--panel2:#173a58;--line:rgba(134,180,215,.22);--text:#e8f1f8;--muted:#8fb0c8;--accent:#f4b860;--danger:#e8705f;--field:rgba(255,255,255,.06);--font:'Manrope',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--sh:0 6px 22px rgba(0,0,0,.45)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
+#map{position:fixed;inset:0;background:var(--bg);font-family:var(--font)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.glass,#openBtn,#locBtn,#info,#side{background:var(--panel);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line)}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer;font-weight:600;transition:background .15s,transform .1s}
+.btn:hover{background:#215078}.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#1a1205}
+.btn.primary:hover{background:#f8c982}
+.btn.danger{background:transparent;border-color:var(--danger);color:var(--danger)}
+.btn.danger:hover{background:var(--danger);color:#fff}
+
+#openBtn{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:12px;z-index:900;border-radius:999px;padding:10px 16px;cursor:pointer;font-weight:700;box-shadow:var(--sh)}
+#cnt{background:var(--accent);color:#1a1205;border-radius:999px;padding:1px 8px;margin-left:6px;font-size:12px}
+#bases{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px;margin-bottom:8px}
+#bases button{background:transparent;border:1px solid var(--line);border-radius:11px;padding:9px 6px;font-weight:600;font-size:13.5px;color:var(--muted);cursor:pointer}
+#bases button:hover{color:var(--text);border-color:var(--muted)}
+#bases button.on{background:var(--accent);color:#1a1205;border-color:var(--accent)}
+.tools>div>label.ck{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--text);margin:6px 0 0;cursor:pointer}
+.ck input{width:auto}
+#lstat{color:var(--accent);font-size:12.5px;margin-top:8px;line-height:1.45}
+#locBtn{position:fixed;bottom:calc(106px + env(safe-area-inset-bottom,0px));right:10px;z-index:900;width:48px;height:48px;padding:0;border-radius:50%;font-size:22px;cursor:pointer;box-shadow:var(--sh)}
+#locBtn:hover{border-color:var(--accent)}
+
+#side{position:fixed;top:0;bottom:0;left:0;width:360px;max-width:92vw;z-index:1000;border-width:0 1px 0 0;border-radius:0 20px 20px 0;display:flex;flex-direction:column;transform:translateX(-104%);transition:transform .28s cubic-bezier(.2,.8,.2,1);padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+#side.open{transform:none;box-shadow:10px 0 40px rgba(0,0,0,.5)}
+.sh{display:flex;align-items:center;justify-content:space-between;padding:18px 18px 14px;background:linear-gradient(135deg,rgba(76,201,192,.16),rgba(244,184,96,.08))}
+.sh h1{font-size:20px;margin:0;font-weight:700}
+.sh small{color:var(--muted);display:block;font-size:13px;margin-top:3px}
+.tools{padding:14px 18px;display:grid;gap:12px;border-bottom:1px solid var(--line)}
+.tools>div>label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:7px}
+#chips{display:flex;flex-wrap:wrap;gap:6px;max-height:92px;overflow:auto}
+.chip{white-space:nowrap;border:1px solid var(--line);background:transparent;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;cursor:pointer;color:var(--muted)}
+.chip:hover{color:var(--text);border-color:var(--muted)}
+.chip.on{background:var(--accent);color:#1a1205;border-color:var(--accent)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row2 .btn{font-size:13.5px;padding:9px 6px}
+#list{flex:1;overflow:auto;padding:12px}
+.item{display:flex;gap:12px;align-items:center;padding:11px 12px;margin-bottom:8px;border-radius:14px;cursor:pointer;background:rgba(255,255,255,.04);border:1px solid var(--line);transition:border-color .15s,background .15s}
+.item:hover{background:rgba(255,255,255,.08);border-color:var(--accent)}
+.item .ic{flex:none;width:40px;height:40px;border-radius:50%;background:linear-gradient(145deg,#ffd089,#f0a43c);display:grid;place-items:center;font-size:19px}
+.item b{display:block;font-size:15px;line-height:1.25}
+.item span{color:var(--muted);font-size:12.5px}
+.empty{color:var(--muted);text-align:center;padding:36px 20px;line-height:1.6;font-size:14px}
+
+input,select,textarea{width:100%;background:var(--field);border:1px solid var(--line);border-radius:11px;padding:10px 12px}
+select option{background:#0d253b;color:var(--text)}
+textarea{resize:vertical;min-height:76px}
+label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:5px;font-weight:500}
+
+#ov{position:fixed;inset:0;z-index:2000;background:rgba(3,11,20,.65);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:12px}
+#ov.show{display:flex}
+#form{background:#0d253b;border:1px solid var(--line);border-radius:20px;width:100%;max-width:580px;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto;padding:22px;box-shadow:var(--sh)}
+#form h2{margin:0 0 4px;font-size:21px}
+.coords{color:var(--muted);font-size:13px;margin-bottom:12px}
+.env{background:rgba(76,201,192,.1);border:1px solid rgba(76,201,192,.3);border-radius:12px;padding:10px 12px;font-size:13.5px;margin-bottom:14px;line-height:1.55}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.full{grid-column:1/-1}
+.actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;position:sticky;bottom:-22px;padding:12px 0 2px;background:linear-gradient(transparent,#0d253b 35%)}
+
+.pin{width:40px;height:40px;background:linear-gradient(145deg,#ffd089,#f0a43c);border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:grid;place-items:center;box-shadow:0 5px 12px rgba(0,0,0,.55);transition:transform .15s}
+.pin:hover{transform:rotate(-45deg) scale(1.12)}
+.pin span{transform:rotate(45deg);font-size:19px}
+.leaflet-popup-content-wrapper{background:#0d253b;color:var(--text);border-radius:16px;border:1px solid var(--line);box-shadow:var(--sh)}
+.leaflet-popup-content{margin:14px 16px;font-family:var(--font)}
+.leaflet-popup-tip{background:#0d253b}
+.leaflet-container a.leaflet-popup-close-button{color:var(--muted)}
+.pop{min-width:210px;font-size:14px;line-height:1.5}
+.pop h3{margin:0 0 6px;font-size:17px;padding-right:14px}
+.pop .tag{display:inline-block;background:var(--accent);color:#1a1205;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700;margin-bottom:10px}
+.pop dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 12px}
+.pop dt{color:var(--muted)}.pop dd{margin:0}
+.pop .note{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);white-space:pre-wrap}
+.pop .btn{margin-top:10px;width:100%}
+
+#info .ih{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;font-size:16px}
+#info .ih .btn{padding:4px 10px}
+#info .depth{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+#info .depth b{color:var(--accent);font-size:18px}
+#info .cur{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+#info .big{font-size:40px}
+#info .day{display:grid;grid-template-columns:1.2fr auto 1.1fr 1fr 1fr;gap:6px;padding:7px 0;border-top:1px solid var(--line);font-size:13px;align-items:center}
+#info .src{color:var(--muted);font-size:12px;margin-top:10px}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:3000;background:#0d253b;border:1px solid var(--line);padding:11px 18px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .25s;max-width:92vw;text-align:center;box-shadow:var(--sh)}
+#toast.show{opacity:1}
+
+#legend{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:12px;z-index:900;width:220px;padding:12px;border-radius:14px;background:var(--panel);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:var(--sh);font-size:13px}
+#legend .lh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+#legend .lh .btn{padding:4px 10px;font-size:12.5px}
+#legend .bar{height:14px;border-radius:7px;border:1px solid var(--line);background:linear-gradient(90deg,#d4eef7,#a5d3ea,#6fadd8,#4284c2,#2a5ca3,#1b3b7a,#0e2250)}
+#legend .lab{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
+#legend small{display:block;color:var(--muted);font-size:11.5px;margin-top:8px;line-height:1.4}
+.leaflet-bar{border:1px solid var(--line)!important;border-radius:14px!important;overflow:hidden;box-shadow:var(--sh)!important}
+.leaflet-bar a{width:40px!important;height:40px!important;line-height:40px!important;background:var(--panel)!important;color:var(--text)!important;border-color:var(--line)!important}
+.leaflet-control-layers{background:var(--panel)!important;color:var(--text)!important;border:1px solid var(--line)!important;border-radius:14px!important;box-shadow:var(--sh)!important;font-family:var(--font)}
+.leaflet-control-layers-toggle{filter:invert(1) brightness(1.6)}
+.leaflet-control-layers-expanded{padding:10px 14px!important}
+.leaflet-control-scale-line{background:rgba(7,25,43,.8)!important;color:var(--text)!important;border-color:var(--text)!important}
+#srch{display:flex;gap:6px}#srch .btn{padding:0 14px}
+.pop .coord{margin-top:10px;font-size:12.5px;color:var(--muted)}.pop .coord a{color:var(--accent)}
+.leaflet-control-attribution{background:rgba(7,25,43,.8)!important;color:var(--muted)!important}
+.leaflet-control-attribution a{color:var(--accent)!important}
+@media(max-width:800px){
+  #locBtn{bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+  #info{right:12px;left:12px;bottom:calc(72px + env(safe-area-inset-bottom,0px));width:auto;max-width:none}
+  .leaflet-control-zoom{display:none}
+  #ov{align-items:flex-end;padding:0}
+  #form{border-radius:22px 22px 0 0;max-height:92vh;max-height:92dvh}
+  .grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<button id="openBtn" class="btn">☰ Мои точки <span id="cnt">0</span></button>
+<button id="locBtn" class="btn" title="Где я: глубина и прогноз" aria-label="Где я: глубина и прогноз">📍</button>
+
+<div id="legend" hidden>
+  <div class="lh"><b>Глубина</b><button class="btn" id="legOff" aria-label="Выключить слой глубин">✕ Выкл.</button></div>
+  <div class="bar"></div>
+  <div class="lab"><span>0</span><span>200</span><span>1000</span><span>4000</span><span>6000+ м</span></div>
+  <small>Шкала ориентировочная. Контуры и подписи глубин видны при приближении.</small>
+</div>
+<div id="info" aria-live="polite"></div>
+
+<aside id="side" aria-label="Список точек">
+  <div class="sh">
+    <div><h1>🎣 Рыбные места</h1><small>Нажмите на карту, чтобы добавить точку</small></div>
+    <button class="btn" id="closeBtn" aria-label="Закрыть панель">✕</button>
+  </div>
+  <div class="tools">
+    <form id="srch"><input id="q" placeholder="Найти место или водоём…" aria-label="Поиск места"><button class="btn" type="submit" aria-label="Найти">🔍</button></form>
+    <div>
+      <label>Вид карты</label>
+      <div id="bases"><button data-b="ru" class="on">Русская</button><button data-b="osm">Схема Esri</button><button data-b="sat">Спутник</button><button data-b="topo">Рельеф</button><button data-b="dark">Тёмная</button></div>
+      <label style="margin-top:12px">Глубины</label>
+      <label class="ck"><input type="checkbox" id="ovD"> Показать глубины (батиметрия Esri)</label>
+      <label class="ck"><input type="checkbox" id="probe"> Проверять глубину кликом по воде</label>
+      <label class="ck"><input type="checkbox" id="ovE"> Глубины EMODnet (Европа)</label>
+      <label class="ck"><input type="checkbox" id="ovS"> Морские знаки OpenSeaMap</label>
+      <div id="lstat"></div>
+    </div>
+    <div><label>Показывать на карте</label><div id="chips"></div><select id="flt" hidden></select></div>
+    <div class="row2">
+      <button class="btn" id="exp">⬇ Экспорт в JSON</button>
+      <button class="btn" id="imp">⬆ Импорт из JSON</button>
+    </div>
+    <input type="file" id="file" accept="application/json,.json" hidden>
+  </div>
+  <div id="list"></div>
+</aside>
+
+<div id="ov" role="dialog" aria-modal="true" aria-labelledby="ft">
+  <form id="form">
+    <h2 id="ft">🎣 Новая рыбная точка</h2>
+    <div class="coords" id="coords"></div>
+    <div class="env" id="env"></div>
+    <div class="grid">
+      <div class="full"><label for="name">Название места / водоёма</label><input id="name" required maxlength="80" placeholder="Например, Озеро Селигер, залив у острова"></div>
+      <div><label for="sp">Вид рыбы</label><select id="sp"></select></div>
+      <div id="spOtherBox" hidden><label for="spOther">Свой вариант</label><input id="spOther" maxlength="40" placeholder="Название рыбы"></div>
+      <div><label for="depth">Глубина, м</label><input id="depth" type="number" min="0" step="0.1" placeholder="2.5"></div>
+      <div><label for="bottom">Тип дна</label><select id="bottom"><option value="">— не указано —</option><option>Ил</option><option>Песок</option><option>Камни</option><option>Коряжник</option><option>Трава</option></select></div>
+      <div class="full"><label for="bait">На что клюёт (приманка / наживка)</label><input id="bait" maxlength="100" placeholder="Воблер, червь, джиг, кукуруза…"></div>
+      <div><label for="date">Дата</label><input id="date" type="date"></div>
+      <div><label for="tod">Время суток</label><select id="tod"><option>Утро</option><option>День</option><option>Вечер</option><option>Ночь</option></select></div>
+      <div><label for="wx">Погода</label><select id="wx"><option>Солнечно</option><option>Облачно</option><option>Пасмурно</option><option>Дождь</option><option>Ветер</option><option>Туман</option><option>Снег</option></select></div>
+      <div class="full"><label for="note">Личный комментарий</label><textarea id="note" maxlength="1000" placeholder="Подход к месту, течение, хороший клёв на рассвете…"></textarea></div>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn" id="cancel">Отмена</button>
+      <button type="submit" class="btn primary">Сохранить точку</button>
+    </div>
+  </form>
+</div>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.20/leaflet-maplibre-gl.js"></script>
+<script>
+(function(){
+const KEY='fishing_points_v1';
+const SPECIES=['Щука','Окунь','Карп','Карась','Судак','Форель','Камбала','Корюшка','Лещ','Сом','Плотва','Налим'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- данные ---------- */
+let points=[];
+try{const r=JSON.parse(localStorage.getItem(KEY)||'[]');if(Array.isArray(r))points=r;}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(points));}catch(e){toast('Не удалось сохранить в браузере');}}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2600);}
+
+/* ---------- карта ---------- */
+/* CARTO с 2026 года требует бесплатный ключ (https://carto.com/basemaps/apikey). Вставьте его сюда, и «Схема» и «Тёмная» станут CARTO Voyager / Dark Matter. Пока ключа нет, используются Esri (ключ не нужен). */
+const CARTO_KEY='';
+const K=CARTO_KEY?'?key='+encodeURIComponent(CARTO_KEY):'';
+const osm=CARTO_KEY?L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png'+K,{subdomains:'abcd',maxZoom:20,zIndex:1,attribution:'&copy; OpenStreetMap, &copy; CARTO'})
+  :L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,zIndex:1,attribution:'Esri, HERE, Garmin, FAO, NOAA, USGS, &copy; OpenStreetMap contributors'});
+const topo=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,zIndex:1,attribution:'Esri, HERE, Garmin, USGS, NGA'});
+const dark=CARTO_KEY?L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'+K,{subdomains:'abcd',maxZoom:20,zIndex:1,attribution:'&copy; OpenStreetMap, &copy; CARTO'})
+  :L.layerGroup([L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:16,maxZoom:19,zIndex:1,attribution:'Esri, HERE, Garmin, &copy; OpenStreetMap contributors'}),L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:16,maxZoom:19,zIndex:1})]);
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,zIndex:1,attribution:'Esri, Maxar, Earthstar Geographics'});
+const emod=L.tileLayer('https://tiles.emodnet-bathymetry.eu/2020/baselayer/web_mercator/{z}/{x}/{y}.png',{maxZoom:12,zIndex:2,opacity:.85,attribution:'EMODnet Bathymetry'});
+const seamap=L.tileLayer('https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png',{maxZoom:18,zIndex:3,attribution:'OpenSeaMap'});
+const map=L.map('map',{layers:[osm],zoomControl:false,worldCopyJump:true,minZoom:2,maxZoom:19}).setView([55.75,37.62],5);
+L.control.zoom({position:'bottomright'}).addTo(map);
+$('ovE').onchange=e=>{e.target.checked?map.addLayer(emod):map.removeLayer(emod);};
+$('ovS').onchange=e=>{e.target.checked?map.addLayer(seamap):map.removeLayer(seamap);};
+/* переключатель карты / спутника */
+const bases={osm:osm,topo:topo,dark:dark,sat:sat};
+const st={};
+const names={ru:'Русская',osm:'Схема Esri',topo:'Рельеф',dark:'Тёмная',sat:'Спутник'};
+const order=['ru','osm','sat','topo','dark'];
+const failed={};
+Object.keys(bases).forEach(k=>{
+  st[k]={ok:0,bad:0};
+  const tl=bases[k].getLayers?bases[k].getLayers()[0]:bases[k];
+  tl.on('tileload',()=>{if(!st[k].ok++){failed[k]=false;if(map.hasLayer(bases[k]))$('lstat').textContent='';}});
+  tl.on('tileerror',e=>{
+    st[k].bad++;
+    if(st[k].ok||st[k].bad!==4||!map.hasLayer(bases[k]))return;
+    failed[k]=true;
+    let host='';try{host=new URL(e.tile.src).hostname;}catch(x){}
+    const next=order.find(n=>!failed[n]&&n!==k);
+    if(next){setBase(next);$('lstat').textContent='⚠ «'+names[k]+'» не загружается ('+host+'). Переключил на «'+names[next]+'».';}
+    else $('lstat').textContent='⚠ Тайлы не загружаются ('+host+'). Проверьте интернет, VPN и блокировщики рекламы; откройте страницу через http://, а не как файл.';
+  });
+});
+/* Векторная карта OpenFreeMap (ключ не нужен) с подписями на русском: берём стиль и подставляем name:ru */
+function loadRu(){
+  if(loadRu.busy)return;loadRu.busy=true;
+  $('lstat').textContent='Загружаю карту на русском…';
+  document.querySelectorAll('#bases button').forEach(x=>x.classList.toggle('on',x.dataset.b==='ru'));
+  fetch('https://tiles.openfreemap.org/styles/liberty').then(r=>{if(!r.ok)throw new Error('style');return r.json();}).then(style=>{
+    if(!window.maplibregl||!L.maplibreGL)throw new Error('lib');
+    style.layers.forEach(l=>{
+      const tf=l.layout&&l.layout['text-field'];
+      if(tf&&JSON.stringify(tf).indexOf('name')>-1)l.layout['text-field']=['coalesce',['get','name:ru'],['get','name:latin'],['get','name']];
+    });
+    const g=L.maplibreGL({style:style,attribution:'&copy; OpenFreeMap, &copy; OpenMapTiles, &copy; OpenStreetMap contributors'});
+    g.on('add',()=>{try{g.getContainer().style.zIndex=1;}catch(e){}});
+    bases.ru=g;loadRu.busy=false;setBase('ru');
+  }).catch(()=>{
+    loadRu.busy=false;setBase('osm');
+    $('lstat').textContent='⚠ Карту на русском загрузить не удалось (нужны интернет и WebGL). Показана схема Esri.';
+  });
+}
+function setBase(k){
+  if(k==='ru'&&!bases.ru){loadRu();return;}
+  if(!bases[k])k='osm';
+  Object.keys(bases).forEach(n=>{if(n!==k&&map.hasLayer(bases[n]))map.removeLayer(bases[n]);});
+  st[k]={ok:0,bad:0};$('lstat').textContent='';
+  if(!map.hasLayer(bases[k]))map.addLayer(bases[k]);
+  document.querySelectorAll('#bases button').forEach(x=>x.classList.toggle('on',x.dataset.b===k));
+}
+L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);
+$('bases').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setBase(b.dataset.b);});
+setBase('ru');
+const group=L.layerGroup().addTo(map);
+const markers={};
+const icon=L.divIcon({className:'',html:'<div class="pin"><span>🐟</span></div>',iconSize:[38,38],iconAnchor:[19,38],popupAnchor:[0,-36]});
+
+function fmtDate(d){if(!d)return'';const p=d.split('-');return p.length===3?p[2]+'.'+p[1]+'.'+p[0]:d;}
+function popup(p){
+  const rows=[['Глубина',p.depth!==''&&p.depth!=null?p.depth+' м':''],['Дно',p.bottom],['Клюёт на',p.bait],['Дата',fmtDate(p.date)],['Время суток',p.tod],['Погода',p.wx]]
+    .filter(r=>r[1]).map(r=>'<dt>'+r[0]+'</dt><dd>'+esc(r[1])+'</dd>').join('');
+  return '<div class="pop"><h3>'+esc(p.name)+'</h3><span class="tag">🐟 '+esc(p.species)+'</span><dl>'+rows+'</dl><div class="coord">'+p.lat.toFixed(5)+', '+p.lng.toFixed(5)+' · <a href="https://www.openstreetmap.org/directions?to='+p.lat+'%2C'+p.lng+'" target="_blank" rel="noopener">Маршрут</a></div>'+(p.note?'<div class="note">'+esc(p.note)+'</div>':'')+
+    '<button class="btn" data-info="'+esc(p.id)+'">🌤 Прогноз и глубина</button><button class="btn danger" data-del="'+esc(p.id)+'">Удалить</button></div>';
+}
+
+/* ---------- отрисовка ---------- */
+function render(){
+  const cur=$('flt').value||'';
+  const used=[...new Set(points.map(p=>p.species))].sort((a,b)=>a.localeCompare(b,'ru'));
+  $('flt').innerHTML='<option value="">Все виды</option>'+used.map(s=>'<option'+(s===cur?' selected':'')+'>'+esc(s)+'</option>').join('');
+  if(cur&&!used.includes(cur))$('flt').value='';
+  const f=$('flt').value;
+  $('chips').innerHTML=['',...used].map(x=>'<button type="button" class="chip'+(x===f?' on':'')+'" data-f="'+esc(x)+'">'+(x||'Все')+'</button>').join('');
+  const vis=points.filter(p=>!f||p.species===f);
+  group.clearLayers();
+  for(const k in markers)delete markers[k];
+  vis.forEach(p=>{
+    const m=L.marker([p.lat,p.lng],{icon,title:p.name}).bindPopup(()=>popup(p),{maxWidth:280});
+    m.addTo(group);markers[p.id]=m;
+  });
+  $('cnt').textContent=points.length;
+  $('list').innerHTML=vis.length?vis.map(p=>'<div class="item" data-go="'+esc(p.id)+'" tabindex="0"><div class="ic">🐟</div><div><b>'+esc(p.name)+'</b><span>'+esc(p.species)+(p.depth!==''&&p.depth!=null?' · '+esc(p.depth)+' м':'')+(p.date?' · '+fmtDate(p.date):'')+'</span></div></div>').join('')
+    :'<div class="empty">'+(points.length?'Нет точек с таким видом рыбы.':'Пока нет ни одной точки.<br>Нажмите на карту в нужном месте, чтобы добавить первую.')+'</div>';
+}
+
+/* ---------- сайдбар ---------- */
+const side=$('side');
+function setSide(o){side.classList.toggle('open',o);$('openBtn').style.display=o?'none':'';}
+$('openBtn').onclick=()=>setSide(true);
+$('closeBtn').onclick=()=>setSide(false);
+setSide(window.innerWidth>800);
+
+function goTo(id){
+  const p=points.find(x=>x.id===id);if(!p)return;
+  if(window.innerWidth<=800)setSide(false);
+  map.flyTo([p.lat,p.lng],Math.max(map.getZoom(),13),{duration:1.2});
+  map.once('moveend',()=>{const m=markers[id];if(m)m.openPopup();});
+}
+$('list').addEventListener('click',e=>{const i=e.target.closest('[data-go]');if(i)goTo(i.dataset.go);});
+$('list').addEventListener('keydown',e=>{if(e.key==='Enter'){const i=e.target.closest('[data-go]');if(i)goTo(i.dataset.go);}});
+$('flt').onchange=render;
+$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){$('flt').value=b.dataset.f;render();}});
+
+/* ---------- удаление ---------- */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-del]');if(!b)return;
+  if(!confirm('Удалить эту точку?'))return;
+  points=points.filter(p=>p.id!==b.dataset.del);
+  map.closePopup();save();render();toast('Точка удалена');
+});
+
+/* ---------- форма ---------- */
+let pending=null,tmp=null;
+$('sp').innerHTML=SPECIES.map(s=>'<option>'+s+'</option>').join('')+'<option value="__other">Другая…</option>';
+$('sp').onchange=()=>{const o=$('sp').value==='__other';$('spOtherBox').hidden=!o;$('spOther').required=o;if(o)$('spOther').focus();};
+function openForm(ll){
+  pending={lat:+ll.lat.toFixed(6),lng:+(((ll.lng+540)%360)-180).toFixed(6)};
+  $('form').reset();wxT=false;$('spOtherBox').hidden=true;$('spOther').required=false;
+  $('date').value=new Date().toISOString().slice(0,10);
+  const h=new Date().getHours();$('tod').value=h<5?'Ночь':h<11?'Утро':h<18?'День':h<23?'Вечер':'Ночь';
+  $('coords').textContent='Координаты: '+pending.lat+', '+pending.lng;
+  fillEnv(pending);
+  if(tmp)map.removeLayer(tmp);
+  tmp=L.circleMarker([pending.lat,pending.lng],{radius:9,color:'#f0b35a',fillColor:'#f0b35a',fillOpacity:.35}).addTo(map);
+  $('ov').classList.add('show');setTimeout(()=>$('name').focus(),50);
+}
+function closeForm(){$('ov').classList.remove('show');if(tmp){map.removeLayer(tmp);tmp=null;}pending=null;}
+map.on('click',e=>{if($('ov').classList.contains('show'))return;if(window.innerWidth<=800)setSide(false);if($('probe').checked){probeDepth(e.latlng);return;}openForm(e.latlng);});
+$('cancel').onclick=closeForm;
+$('ov').addEventListener('mousedown',e=>{if(e.target===$('ov'))closeForm();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('ov').classList.contains('show'))closeForm();});
+$('form').onsubmit=e=>{
+  e.preventDefault();if(!pending)return;
+  const sp=$('sp').value==='__other'?$('spOther').value.trim():$('sp').value;
+  if(!sp)return;
+  const p={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),lat:pending.lat,lng:pending.lng,
+    name:$('name').value.trim(),species:sp,depth:$('depth').value,bottom:$('bottom').value,bait:$('bait').value.trim(),
+    date:$('date').value,tod:$('tod').value,wx:$('wx').value,note:$('note').value.trim()};
+  points.push(p);save();closeForm();render();
+  setTimeout(()=>{const m=markers[p.id];if(m)m.openPopup();},50);
+  toast('Точка сохранена');
+};
+
+/* ---------- погода и глубина ---------- */
+let wxT=false,envTok=0,infoTok=0,me=null;
+$('wx').addEventListener('change',()=>{wxT=true;});
+function wmo(c){
+  if(c<=1)return['Ясно','☀️','Солнечно'];
+  if(c===2)return['Переменная облачность','⛅','Облачно'];
+  if(c===3)return['Пасмурно','☁️','Пасмурно'];
+  if(c===45||c===48)return['Туман','🌫️','Туман'];
+  if((c>=51&&c<=67)||(c>=80&&c<=82))return['Дождь','🌧️','Дождь'];
+  if((c>=71&&c<=77)||c===85||c===86)return['Снег','❄️','Снег'];
+  if(c>=95)return['Гроза','⛈️','Дождь'];
+  return['Облачно','☁️','Облачно'];
+}
+async function getWeather(lat,lng){
+  const u='https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lng+'&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max&timezone=auto&forecast_days=5&wind_speed_unit=ms';
+  const r=await fetch(u);if(!r.ok)throw new Error('weather');return r.json();
+}
+async function getDepth(lat,lng){
+  for(const ds of ['gebco2020','etopo1']){
+    try{
+      const r=await fetch('https://api.opentopodata.org/v1/'+ds+'?locations='+lat+','+lng);
+      if(!r.ok)continue;
+      const j=await r.json();
+      if(j.results&&j.results[0]&&j.results[0].elevation!=null)return j.results[0].elevation;
+    }catch(e){}
+  }
+  return null;
+}
+const DIRS=['С','СВ','В','ЮВ','Ю','ЮЗ','З','СЗ'];
+async function fillEnv(ll){
+  const tok=++envTok;$('env').textContent='Загружаю глубину и погоду…';
+  const [d,w]=await Promise.allSettled([getDepth(ll.lat,ll.lng),getWeather(ll.lat,ll.lng)]);
+  if(tok!==envTok||!pending)return;
+  const parts=[];
+  if(d.status==='fulfilled'&&d.value!=null){
+    if(d.value<0){parts.push('🌊 Глубина по картам ≈ <b>'+Math.round(-d.value)+' м</b>');if(!$('depth').value)$('depth').value=Math.round(-d.value);}
+    else parts.push('🏞 Здесь суша или небольшой водоём (высота '+Math.round(d.value)+' м) — глубину впишите сами');
+  }else parts.push('Глубина: нет данных');
+  if(w.status==='fulfilled'){
+    const c=w.value.current,m=wmo(c.weather_code);
+    parts.push(m[1]+' '+m[0]+', '+Math.round(c.temperature_2m)+'°C, ветер '+c.wind_speed_10m.toFixed(0)+' м/с');
+    if(!wxT)$('wx').value=m[2];
+  }else parts.push('Погода недоступна');
+  $('env').innerHTML=parts.join('<br>');
+}
+async function showInfo(lat,lng,title){
+  const el=$('info'),tok=++infoTok,head='<div class="ih"><b>'+esc(title)+'</b><button class="btn" id="infoX" aria-label="Закрыть">✕</button></div>';
+  el.style.display='block';el.innerHTML=head+'Загружаю глубину и прогноз…';
+  const [d,w]=await Promise.allSettled([getDepth(lat,lng),getWeather(lat,lng)]);
+  if(tok!==infoTok)return;
+  let h=head+'<div class="depth">';
+  if(d.status==='fulfilled'&&d.value!=null){
+    h+=d.value<0?'🌊 Глубина здесь ≈ <b>'+Math.round(-d.value)+' м</b>':'🏞 Суша или небольшой водоём, высота '+Math.round(d.value)+' м';
+  }else h+='Глубина: нет данных';
+  h+='</div>';
+  if(w.status==='fulfilled'){
+    const c=w.value.current,m=wmo(c.weather_code),dy=w.value.daily;
+    h+='<div class="cur"><span class="big">'+m[1]+'</span><div><b>'+Math.round(c.temperature_2m)+'°C</b>, '+m[0]+'<br>Ветер '+c.wind_speed_10m.toFixed(0)+' м/с, '+DIRS[Math.round(c.wind_direction_10m/45)%8]+' · '+Math.round(c.surface_pressure*0.75006)+' мм рт. ст.</div></div>';
+    dy.time.forEach((t,i)=>{
+      const n=new Date(t+'T12:00:00').toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'numeric'});
+      h+='<div class="day"><span>'+n+'</span><span>'+wmo(dy.weather_code[i])[1]+'</span><span>'+Math.round(dy.temperature_2m_max[i])+'° / '+Math.round(dy.temperature_2m_min[i])+'°</span><span>💨 '+Math.round(dy.wind_speed_10m_max[i])+' м/с</span><span>💧 '+dy.precipitation_sum[i].toFixed(1)+' мм</span></div>';
+    });
+  }else h+='<div>Не удалось загрузить прогноз. Проверьте интернет.</div>';
+  h+='<div class="src">Погода: Open-Meteo. Глубина: GEBCO, сетка около 450 м — на озёрах и реках может быть неточной.</div>';
+  el.innerHTML=h;
+}
+$('info').addEventListener('click',e=>{if(e.target.id==='infoX'){$('info').style.display='none';infoTok++;}});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-info]');if(!b)return;
+  const p=points.find(x=>x.id===b.dataset.info);if(p)showInfo(p.lat,p.lng,p.name);
+});
+$('locBtn').onclick=()=>{
+  if(!navigator.geolocation){toast('Браузер не поддерживает геолокацию');return;}
+  toast('Определяю местоположение…');
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const ll=[pos.coords.latitude,pos.coords.longitude];
+    if(me)map.removeLayer(me);
+    me=L.circleMarker(ll,{radius:8,color:'#fff',weight:3,fillColor:'#3fa7a0',fillOpacity:1}).addTo(map).bindTooltip('Вы здесь');
+    if(window.innerWidth<=800)setSide(false);
+    map.flyTo(ll,13,{duration:1.2});
+    showInfo(ll[0],ll[1],'Моё местоположение');
+  },()=>toast('Не удалось определить место. Разрешите доступ к геопозиции в браузере.'),{enableHighAccuracy:true,timeout:15000});
+};
+
+/* ---------- поиск места ---------- */
+$('srch').onsubmit=async e=>{
+  e.preventDefault();const q=$('q').value.trim();if(!q)return;
+  try{
+    const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=ru&q='+encodeURIComponent(q));
+    const j=await r.json();
+    if(!j.length){toast('Ничего не найдено');return;}
+    const x=j[0];if(window.innerWidth<=800)setSide(false);
+    if(x.boundingbox){const b=x.boundingbox.map(Number);map.flyToBounds([[b[0],b[2]],[b[1],b[3]]],{maxZoom:15,duration:1.2});}
+    else map.flyTo([+x.lat,+x.lon],12);
+    toast(x.display_name.split(',').slice(0,2).join(','));
+  }catch(err){toast('Поиск недоступен. Проверьте интернет.');}
+};
+
+/* ---------- слой глубин (Esri Ocean) и проверка глубины кликом ---------- */
+const oceanBase=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:13,maxZoom:19,zIndex:2,opacity:.75,attribution:'Esri, GEBCO, NOAA, National Geographic, DeLorme, HERE, Geonames.org'});
+const oceanRef=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Reference/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:13,maxZoom:19,zIndex:4,attribution:'Esri'});
+let oceanOk=0,oceanBad=0;
+oceanBase.on('tileload',()=>{oceanOk++;});
+oceanBase.on('tileerror',()=>{if(++oceanBad===4&&!oceanOk)$('lstat').textContent='⚠ Слой глубин Esri не загружается. Проверьте интернет, VPN и блокировщики.';});
+$('ovD').onchange=e=>{
+  const on=e.target.checked;
+  if(on){oceanOk=oceanBad=0;map.addLayer(oceanBase);map.addLayer(oceanRef);}
+  else{map.removeLayer(oceanBase);map.removeLayer(oceanRef);}
+  $('legend').hidden=!on;
+};
+$('legOff').onclick=()=>{$('ovD').checked=false;$('ovD').onchange({target:$('ovD')});};
+$('probe').onchange=e=>{if(e.target.checked)toast('Кликните по воде на карте, чтобы узнать глубину');};
+let probeTok=0,lastProbe=null;
+async function probeDepth(ll){
+  const tok=++probeTok;lastProbe=ll;
+  const lat=+ll.lat.toFixed(5),lng=+(((ll.lng+540)%360)-180).toFixed(5);
+  const pop=L.popup().setLatLng(ll).setContent('<div class="pop">Определяю глубину…</div>').openOn(map);
+  const el=await getDepth(lat,lng);
+  if(tok!==probeTok)return;
+  const t=el==null?'Глубина: нет данных (проверьте интернет)':el<0?'🌊 Глубина ≈ <b>'+Math.round(-el)+' м</b>':'🏞 Суша или небольшой водоём (высота '+Math.round(el)+' м)';
+  pop.setContent('<div class="pop">'+t+'<div class="coord">'+lat+', '+lng+'<br>По данным GEBCO / ETOPO1: на малых водоёмах и реках неточно.</div><button class="btn" data-addhere>Добавить точку здесь</button></div>');
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-addhere]')&&lastProbe){map.closePopup();openForm(lastProbe);}});
+
+/* ---------- экспорт / импорт ---------- */
+$('exp').onclick=()=>{
+  if(!points.length){toast('Нет точек для экспорта');return;}
+  const blob=new Blob([JSON.stringify(points,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='fish-points-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('imp').onclick=()=>$('file').click();
+$('file').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const data=JSON.parse(r.result);
+      if(!Array.isArray(data))throw 0;
+      const ids=new Set(points.map(p=>p.id));let n=0;
+      data.forEach(x=>{
+        const lat=parseFloat(x&&x.lat),lng=parseFloat(x&&x.lng);
+        if(!isFinite(lat)||!isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return;
+        let id=String(x.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+        if(ids.has(id))return;
+        ids.add(id);
+        points.push({id,lat,lng,name:String(x.name||'Без названия'),species:String(x.species||'Другая'),
+          depth:x.depth==null?'':String(x.depth),bottom:String(x.bottom||''),bait:String(x.bait||''),
+          date:String(x.date||''),tod:String(x.tod||''),wx:String(x.wx||''),note:String(x.note||'')});
+        n++;
+      });
+      save();render();toast('Импортировано точек: '+n);
+    }catch(err){toast('Не удалось прочитать файл: нужен JSON с точками');}
+    $('file').value='';
+  };
+  r.readAsText(f);
+};
+
+render();
+if(points.length)map.fitBounds(L.latLngBounds(points.map(p=>[p.lat,p.lng])).pad(.3),{maxZoom:10});
+})();
+</script>
+</body>
+</html>
